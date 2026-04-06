@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Life of a Slime - Fiziksel Sıvı Gözler</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1a1b1e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            color: white;
+            font-family: 'Courier New', Courier, monospace; 
+        }
+        
+        .game-wrapper {
+            position: relative;
+            width: 800px;
+            height: 500px;
+            border-radius: 8px;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.8);
+            /* Crisp Grey Patterned Background */
+            background-color: #1a1b1e;
+            background-image: 
+                radial-gradient(#2a2d35 1.5px, transparent 1.5px),
+                linear-gradient(rgba(45, 48, 58, 0.4) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(45, 48, 58, 0.4) 1px, transparent 1px);
+            background-size: 40px 40px, 40px 40px, 40px 40px;
+            background-position: 20px 20px, 0 0, 0 0;
+            overflow: hidden;
+        }
+
+        .gooey-canvas-container {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            filter: blur(4px) contrast(25);
+        }
+        
+        #gameCanvas {
+            position: absolute;
+            top: 0; left: 0;
+            background-color: transparent;
+        }
+
+        #uiCanvas {
+            position: absolute;
+            top: 0; left: 0;
+            pointer-events: none; 
+            border-radius: 8px;
+            z-index: 5; 
+        }
+
+        .controls {
+            margin-top: 25px;
+            text-align: center;
+            line-height: 1.6;
+            z-index: 10;
+        }
+        .key {
+            background: #444;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            color: #4dc3ff; 
+        }
+
+        /* MENU STYLES */
+        .menu-overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(10, 11, 20, 0.9);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            transition: opacity 0.5s ease;
+        }
+
+        .menu-title {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            text-shadow: 0 0 10px #00aeff;
+            letter-spacing: 2px;
+        }
+
+        .color-selector {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 40px;
+        }
+
+        .color-opt {
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: transform 0.2s, border-color 0.2s;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        .color-opt:hover {
+            transform: scale(1.2);
+        }
+
+        .color-opt.selected {
+            border-color: white;
+            transform: scale(1.1);
+            box-shadow: 0 0 15px currentColor;
+        }
+
+        .play-btn {
+            padding: 15px 50px;
+            font-size: 20px;
+            font-family: inherit;
+            background: transparent;
+            color: white;
+            border: 2px solid #00aeff;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            box-shadow: 0 0 15px rgba(0, 174, 255, 0.3);
+        }
+
+        .play-btn:hover {
+            background: #00aeff;
+            box-shadow: 0 0 30px rgba(0, 174, 255, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .hidden {
+            display: none !important;
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-wrapper">
+        <div id="mainMenu" class="menu-overlay">
+            <div class="menu-title">THE LIFE OF A SLIME</div>
+            <div style="margin-bottom: 10px; color: #aaa;">Karakter Rengini Seç:</div>
+            <div class="color-selector">
+                <div class="color-opt selected" style="background: #00aeff;" data-color="#00aeff"></div>
+                <div class="color-opt" style="background: #00ff88;" data-color="#00ff88"></div>
+                <div class="color-opt" style="background: #cc00ff;" data-color="#cc00ff"></div>
+                <div class="color-opt" style="background: #ff3333;" data-color="#ff3333"></div>
+                <div class="color-opt" style="background: #ffcc00;" data-color="#ffcc00"></div>
+                <div class="color-opt" style="background: #ffffff;" data-color="#ffffff"></div>
+                <div class="color-opt" style="background: #00ffff;" data-color="#00ffff"></div>
+                <div class="color-opt" style="background: linear-gradient(45deg, #00d4ff, #9d50bb, #00ffa3); border: 2px solid #00d4ff;" data-color="cosmic"></div>
+            </div>
+            <button id="startBtn" class="play-btn">OYUNA BAŞLA</button>
+        </div>
+        <div class="gooey-canvas-container">
+            <canvas id="gameCanvas" width="800" height="500"></canvas>
+        </div>
+        <canvas id="uiCanvas" width="800" height="500"></canvas>
+    </div>
+    
+    <div class="controls">
+        Hareket: <span class="key">A / D</span><br>
+        Tırmanma: <span class="key">W / S</span> (Duvarlardayken)<br>
+        Slime Kancası: <span class="key">Sol Tık</span> (Mouse ile nişan al, tıkla → duvara yapış ve çekil!)<br>
+        <i>*Slime Hook: Tıklayınca renkli slime ağı duvara yapışır ve seni oraya çeker!</i>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        const uiCanvas = document.getElementById('uiCanvas');
+        const uiCtx = uiCanvas.getContext('2d');
+
+        const NUM_PARTICLES = 600;     
+        const P_RAD = 5;               
+        const VISUAL_RAD = 7;          
+        const GRAVITY = 0.4;             
+        
+        const REPULSION = 0.4;         
+        const SURFACE_TENSION = 1.5;   
+
+        let gameStarted = false;
+        let themeColor = '#00aeff';
+        const COSMIC_PALETTE = ['#00d4ff', '#9d50bb', '#ffffff', '#8e44ad', '#00ffa3', '#d8b4fe', '#f8fafc', '#6e48aa'];
+
+        function getUIThemeColor() {
+            return themeColor === 'cosmic' ? COSMIC_PALETTE[0] : themeColor;
+        }
+
+        const keys = { left: false, right: false, up: false, down: false };
+
+        window.addEventListener('keydown', (e) => {
+            if(e.code === 'KeyW' || e.code === 'ArrowUp') keys.up = true;
+            if(e.code === 'KeyS' || e.code === 'ArrowDown') keys.down = true;
+            if(e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
+            if(e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if(e.code === 'KeyW' || e.code === 'ArrowUp') keys.up = false;
+            if(e.code === 'KeyS' || e.code === 'ArrowDown') keys.down = false;
+            if(e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
+            if(e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
+        });
+
+        const obstacles = [
+            {x: 0, y: 460, w: 800, h: 40}, 
+            {x: 0, y: 40, w: 40, h: 420},  
+            {x: 760, y: 40, w: 40, h: 420},
+            {x: 0, y: 0, w: 800, h: 40}    
+        ];
+
+        const CORE_SPEED = 3.0;   // Diğer damlalardan daha hızlı olmasın
+        const CLIMB_SPEED = 3.0;  
+        
+        let core = {
+            x: 400, y: 400, vx: 0, vy: 0, size: 24, 
+            onGround: false, onCeiling: false, onLeftWall: false, onRightWall: false, isInAir: true 
+        };
+
+        let particles = [];
+        
+        for(let i=0; i<NUM_PARTICLES; i++) {
+            particles.push({
+                x: core.x + (Math.random()*40-20),
+                y: core.y + (Math.random()*40-20),
+                oldX: 0, 
+                oldY: 0
+            });
+            particles[i].oldX = particles[i].x;
+            particles[i].oldY = particles[i].y;
+        }
+
+        const GRID_CELL_SIZE = P_RAD * 2; 
+        const gridCols = Math.ceil(canvas.width / GRID_CELL_SIZE);
+        const gridRows = Math.ceil(canvas.height / GRID_CELL_SIZE);
+        let grid = new Array(gridCols * gridRows);
+        for(let i=0; i<grid.length; i++) grid[i] = [];
+
+        // GÖZ HEDEFLERİ: Her göz farklı bir su damlasını takip eder, 2 saniyede bir değiştirir
+        let eyeState = [
+            { targetIdx: 40, lastSwitch: 0 },  // Sol göz
+            { targetIdx: 80, lastSwitch: 1000 } // Sağ göz (yarım saniye farkla başlar)
+        ];
+
+        // --- SLIME GRAPPLE HOOK SİSTEMİ ---
+        let mouse = { x: 400, y: 250 };
+        let grapple = {
+            active: false,       // Kanca aktif mi?
+            shooting: false,     // Mermi havada mı?
+            attached: false,     // Duvara yapıştı mı?
+            bx: 0, by: 0,       // Mermi pozisyonu
+            bvx: 0, bvy: 0,     // Mermi hızı
+            hitX: 0, hitY: 0,   // Yapışma noktası
+            pullStrength: 0.15   // Çekme gücü
+        };
+
+        // Mouse takibi (Game Wrapper üzerinde)
+        document.querySelector('.game-wrapper').addEventListener('mousemove', (e) => {
+            let rect = canvas.getBoundingClientRect();
+            mouse.x = e.clientX - rect.left;
+            mouse.y = e.clientY - rect.top;
+        });
+
+        // Sol tık basılı tut → Slime at ve çek
+        document.querySelector('.game-wrapper').addEventListener('mousedown', (e) => {
+            if (e.button === 0) {
+                if (!grapple.shooting && !grapple.attached) {
+                    // Yeni kanca at!
+                    grapple.active = true;
+                    grapple.shooting = true;
+                    grapple.attached = false;
+                    grapple.bx = core.x;
+                    grapple.by = core.y;
+                    let dx = mouse.x - core.x;
+                    let dy = mouse.y - core.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist > 0) {
+                        grapple.bvx = (dx / dist) * 15;
+                        grapple.bvy = (dy / dist) * 15;
+                    }
+                }
+            }
+        });
+
+        // Sol tık bırak → Kancayı serbest bırak
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 0) {
+                grapple.active = false;
+                grapple.shooting = false;
+                grapple.attached = false;
+            }
+        });
+
+        // Sağ tık için menüyü engelle
+        document.querySelector('.game-wrapper').addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+        });
+
+        function updateCorePhysics() {
+            let targetVx = 0;
+            let targetVy = 0;
+
+            if (keys.left) targetVx = -CORE_SPEED;
+            if (keys.right) targetVx = CORE_SPEED;
+
+            let canClimb = core.onLeftWall || core.onRightWall;
+            
+            if (canClimb) {
+                if (keys.up) targetVy = -CLIMB_SPEED;
+                if (keys.down) targetVy = CLIMB_SPEED;
+            }
+
+            core.vy += GRAVITY * 0.5; // Diğer sıvılarla aynı düşme hızı (Sıvılar da GRAVITY * 0.5 kullanıyor)
+
+            core.vx += (targetVx - core.vx) * 0.3; 
+            
+            if (canClimb && targetVy !== 0) {
+                core.vy += (targetVy - core.vy) * 0.3;
+            }
+
+            // Düşme hızını yürüme hızıyla sınırla
+            if (core.vy > CORE_SPEED) core.vy = CORE_SPEED;
+
+            core.x += core.vx;
+            core.y += core.vy;
+
+            core.onGround = false;
+            core.onCeiling = false;
+            core.onLeftWall = false;
+            core.onRightWall = false;
+
+            if (core.y > canvas.height - 40 - core.size/2) { 
+                core.y = canvas.height - 40 - core.size/2; core.vy = 0; core.onGround = true; 
+            }
+            if (core.y < 40 + core.size/2) { 
+                core.y = 40 + core.size/2; core.vy = 0; core.onCeiling = true; 
+            }
+            if (core.x < 40 + core.size/2) { 
+                core.x = 40 + core.size/2; core.vx = 0; core.onLeftWall = true; 
+            }
+            if (core.x > canvas.width - 40 - core.size/2) { 
+                core.x = canvas.width - 40 - core.size/2; core.vx = 0; core.onRightWall = true; 
+            }
+
+            core.isInAir = !core.onGround && !core.onCeiling && !core.onLeftWall && !core.onRightWall;
+
+            let isClimbingState = (core.onLeftWall || core.onRightWall) && (keys.up || keys.down || keys.left || keys.right);
+            let isCeilingWalking = core.onCeiling && (keys.left || keys.right || keys.up || keys.down);
+            
+            if (isClimbingState || isCeilingWalking) {
+                core.vy -= GRAVITY; 
+                
+                if (core.onLeftWall) core.vx = -1;
+                if (core.onRightWall) core.vx = 1;
+                if (core.onCeiling && !isClimbingState) core.vy = -1;
+                
+                if (!keys.up && !keys.down && (core.onLeftWall || core.onRightWall)) {
+                    core.vy += Math.abs(GRAVITY) * 0.4; 
+                    core.vy *= 0.5;
+                }
+            }
+
+            // --- GRAPPLE FİZİĞİ ---
+            // 1. Mermi havadaysa hareket ettir
+            if (grapple.shooting && !grapple.attached) {
+                grapple.bx += grapple.bvx;
+                grapple.by += grapple.bvy;
+                
+                // Duvara çarptı mı kontrol et
+                if (grapple.bx <= 40 || grapple.bx >= canvas.width - 40 ||
+                    grapple.by <= 40 || grapple.by >= canvas.height - 40) {
+                    // Yapıştı!
+                    grapple.bx = Math.max(40, Math.min(canvas.width - 40, grapple.bx));
+                    grapple.by = Math.max(40, Math.min(canvas.height - 40, grapple.by));
+                    grapple.hitX = grapple.bx;
+                    grapple.hitY = grapple.by;
+                    grapple.shooting = false;
+                    grapple.attached = true;
+                }
+                
+                // Çok uzağa gittiyse iptal et
+                let gdx = grapple.bx - core.x;
+                let gdy = grapple.by - core.y;
+                if (Math.sqrt(gdx*gdx + gdy*gdy) > 600) {
+                    grapple.active = false;
+                    grapple.shooting = false;
+                }
+            }
+            
+            // 2. Kanca yapışıksa core'u oraya çek (Yürüme hızıyla aynı)
+            if (grapple.attached) {
+                let gdx = grapple.hitX - core.x;
+                let gdy = grapple.hitY - core.y;
+                let gDist = Math.sqrt(gdx*gdx + gdy*gdy);
+                
+                if (gDist > 5) {
+                    // Yürüme hızıyla birebir aynı çekme (Sabit hız)
+                    let tx = (gdx / gDist) * CORE_SPEED;
+                    let ty = (gdy / gDist) * CORE_SPEED;
+                    
+                    // Yumuşak geçiş ile hıza ulaştır (ivmelenmeyi kontrol et)
+                    core.vx += (tx - core.vx) * 0.2;
+                    core.vy += (ty - core.vy) * 0.2;
+
+                    // Yerçekimini tamamen dengele (Havada asılı kalma/çekilme hissi)
+                    core.vy -= GRAVITY * 0.5;
+                }
+                
+                // Varış noktasına yaklaştıysa yavaşla
+                if (gDist < 30) {
+                    core.vx *= 0.9;
+                    core.vy *= 0.9;
+                }
+            }
+        }
+
+        function updateParticles() {
+            let isMoving = keys.left || keys.right || keys.up || keys.down;
+
+            for(let i=0; i<NUM_PARTICLES; i++) {
+                let p = particles[i];
+                
+                let vx = (p.x - p.oldX) * 0.90; 
+                let vy = (p.y - p.oldY) * 0.90; 
+
+                p.oldX = p.x;
+                p.oldY = p.y;
+                
+                vy += GRAVITY;
+
+                // 1. GÖZLER (Her 2 saniyede rastgele bir su damlasını takip eder, sonra değiştirir)
+                if (i === 0 || i === 1) {
+                    let eyeIdx = i; // 0 veya 1
+                    
+                    // Hedef değiştirme zamanı geldi mi?
+                    let now = Date.now();
+                    if (now - eyeState[eyeIdx].lastSwitch > 2000) {
+                        let newTarget;
+                        let otherTarget = eyeState[1 - eyeIdx].targetIdx;
+                        let otherPos = particles[otherTarget];
+                        // Rastgele hedef seç: diğer gözün hedefinden EN AZ 100px uzakta olsun
+                        let attempts = 0;
+                        do {
+                            newTarget = 35 + Math.floor(Math.random() * (NUM_PARTICLES - 35));
+                            let candidate = particles[newTarget];
+                            let ddx = candidate.x - otherPos.x;
+                            let ddy = candidate.y - otherPos.y;
+                            let ddist = Math.sqrt(ddx*ddx + ddy*ddy);
+                            attempts++;
+                            if (ddist > 100 && newTarget !== otherTarget) break;
+                        } while (attempts < 30);
+                        
+                        eyeState[eyeIdx].targetIdx = newTarget;
+                        eyeState[eyeIdx].lastSwitch = now;
+                    }
+                    
+                    // Takip edilen su damlasına doğru yavaşça yüz
+                    let target = particles[eyeState[eyeIdx].targetIdx];
+                    let dxT = target.x - p.x;
+                    let dyT = target.y - p.y;
+                    let distT = Math.sqrt(dxT*dxT + dyT*dyT);
+                    
+                    // Hedefe doğru yumuşak çekim (Uzaklığa göre artan güç, ama asla ışınlanma yok)
+                    if (distT > 1) {
+                        let pullSpeed = 0.06; // Sıvıdan çok az daha hızlı
+                        vx += (dxT / distT) * pullSpeed * Math.min(distT, 20);
+                        vy += (dyT / distT) * pullSpeed * Math.min(distT, 20);
+                    }
+                    
+                    // SIVI İÇİNDE KALMA GARANTİSİ: En yakın su damlasına her zaman değmeli!
+                    let nearestDist = Infinity;
+                    let nearestP = null;
+                    for (let k = 2; k < NUM_PARTICLES; k++) {
+                        let pk = particles[k];
+                        let ndx = pk.x - p.x;
+                        let ndy = pk.y - p.y;
+                        let nd = ndx*ndx + ndy*ndy;
+                        if (nd < nearestDist) {
+                            nearestDist = nd;
+                            nearestP = pk;
+                        }
+                    }
+                    nearestDist = Math.sqrt(nearestDist);
+                    // Eğer en yakın damlaya 10px'den fazla uzaksa → sıvının dışında demektir → geri çek!
+                    if (nearestP && nearestDist > 10) {
+                        let ndx = nearestP.x - p.x;
+                        let ndy = nearestP.y - p.y;
+                        vx += (ndx / nearestDist) * 1.0;
+                        vy += (ndy / nearestDist) * 1.0;
+                    }
+                    
+                    // GÖZ-GÖZ İTMESİ: İki göz birbirinden en az 20px uzak dursun
+                    let otherEye = (i === 0) ? particles[1] : particles[0];
+                    let edx = p.x - otherEye.x;
+                    let edy = p.y - otherEye.y;
+                    let eyeDist = Math.sqrt(edx*edx + edy*edy);
+                    if (eyeDist < 20 && eyeDist > 0) {
+                        let pushForce = (20 - eyeDist) / eyeDist * 0.4;
+                        vx += edx * pushForce;
+                        vy += edy * pushForce;
+                    }
+                    
+                    // Minik rastgele yüzme
+                    vx += (Math.random() - 0.5) * 0.15;
+                    vy += (Math.random() - 0.5) * 0.15;
+                    
+                    // Yerçekimini iptal et
+                    vy -= GRAVITY;
+                    
+                    // Sürtünme
+                    vx *= 0.8;
+                    vy *= 0.8;
+                }
+                // 3. ÇEKİRDEK BEDENİ (Core kütlesini oluşturan sabit damlalar - Asla kopmazlar)
+                else if (i >= 2 && i < 35) {
+                    vx += (core.x - p.x) * 0.4;
+                    vy += (core.y - p.y) * 0.4;
+                    vx *= 0.7;
+                    vy *= 0.7;
+                    vy -= GRAVITY * 0.5; // Core yavaş süzülsün
+                }
+                // 4. GERİYE KALAN BÜTÜN SIVILAR
+                else {
+                    // Hareket ediyorsa VEYA kanca aktifse → tüm sıvı core'u takip etsin
+                    if (isMoving || grapple.attached) {
+                        let dxCore = core.x - p.x;
+                        let dyCore = core.y - p.y;
+                        let distCore = Math.sqrt(dxCore*dxCore + dyCore*dyCore);
+                        
+                        if(distCore > 0) {
+                            // Kanca aktifse çekim gücünü arttır (Tüm sıvı arkanızdan gelsin)
+                            let pullStr = grapple.attached ? 0.25 : 0.12;
+                            vx += (dxCore/distCore) * pullStr * (1 + (distCore/50));
+                            vy += (dyCore/distCore) * pullStr * (1 + (distCore/50));
+                            
+                            if(core.y < p.y - 10) vy -= 0.6; 
+                        }
+                    }
+                }
+
+                p.x += vx;
+                p.y += vy;
+            }
+
+            const constraint_steps = 3;
+            for(let step=0; step<constraint_steps; step++) {
+                
+                for(let i=0; i<grid.length; i++) grid[i].length = 0;
+                for(let i=0; i<NUM_PARTICLES; i++) {
+                    let p = particles[i];
+                    let cx = Math.floor(p.x / GRID_CELL_SIZE);
+                    let cy = Math.floor(p.y / GRID_CELL_SIZE);
+                    if(cx < 0) cx = 0; if(cx >= gridCols) cx = gridCols-1;
+                    if(cy < 0) cy = 0; if(cy >= gridRows) cy = gridRows-1;
+                    grid[cy * gridCols + cx].push(p);
+                }
+
+                for(let i=0; i<NUM_PARTICLES; i++) {
+                    let p = particles[i];
+                    let cx = Math.floor(p.x / GRID_CELL_SIZE);
+                    let cy = Math.floor(p.y / GRID_CELL_SIZE);
+
+                    for(let nx = cx - 1; nx <= cx + 1; nx++) {
+                        for(let ny = cy - 1; ny <= cy + 1; ny++) {
+                            if(nx >= 0 && nx < gridCols && ny >= 0 && ny < gridRows) {
+                                let cell = grid[ny * gridCols + nx];
+                                for(let j=0; j<cell.length; j++) {
+                                    let p2 = cell[j];
+                                    if (p === p2) continue;
+
+                                    // GÖZLERİN ÇARPIŞMASINI KAPAT (Sıvının içinden serbestçe geçsinler)
+                                    if (i <= 1 || cell[j] === particles[0] || cell[j] === particles[1]) continue;
+
+                                    let dx = p.x - p2.x;
+                                    let dy = p.y - p2.y;
+                                    let distSq = dx*dx + dy*dy;
+                                    
+                                    if(distSq > (P_RAD*3)*(P_RAD*3)) continue;
+                                    
+                                    let dist = Math.sqrt(distSq);
+                                    if(dist === 0) { dx = Math.random()-0.5; dy=Math.random()-0.5; dist=0.1; } 
+                                    
+                                    let min_dist = P_RAD * 1.5; 
+                                    if (dist < min_dist) {
+                                        let overlap = 0.5 * (min_dist - dist);
+                                        // Gözlerin diğer sıvılar tarafından çok sert fırlatılmasını engelleyelim
+                                        // Göz ise itme gücü azalsın ama hacim korusun
+                                        let rep = (i <= 1 || j <= 1) ? REPULSION * 0.3 : REPULSION;
+                                        p.x += (dx/dist) * overlap * rep;
+                                        p.y += (dy/dist) * overlap * rep;
+                                        p2.x -= (dx/dist) * overlap * rep;
+                                        p2.y -= (dy/dist) * overlap * rep;
+                                    } 
+                                    else if (dist < P_RAD * 3) {
+                                        let pull = 0.05 * SURFACE_TENSION;
+                                        p.x -= (dx/dist) * pull;
+                                        p.y -= (dy/dist) * pull;
+                                        p2.x += (dx/dist) * pull;
+                                        p2.y += (dy/dist) * pull;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (p.y > canvas.height - 40 - P_RAD) { p.y = canvas.height - 40 - P_RAD; }
+                    if (p.y < 40 + P_RAD) { p.y = 40 + P_RAD; }
+                    if (p.x < 40 + P_RAD) { p.x = 40 + P_RAD; }
+                    if (p.x > canvas.width - 40 - P_RAD) { p.x = canvas.width - 40 - P_RAD; }
+                }
+            }
+        }
+
+        function drawGooeyEnvironment() {
+            // Oyun alanını temizle
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Arka planı hafif karart (Desen alttan gözüksün ama neon renkler için yeterli karanlık olsun)
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'; 
+            ctx.fillRect(40, 40, canvas.width - 80, canvas.height - 80);
+
+            // Duvarlar ve Engeller (Metalik Gri)
+            ctx.fillStyle = '#2c2f36';
+            
+            // Dış duvarları çiz (Bu alanlarda CSS deseni kapanacak, odak alanı netleşecek)
+            ctx.fillRect(0, 0, canvas.width, 40); 
+            ctx.fillRect(0, canvas.height - 40, canvas.width, 40); 
+            ctx.fillRect(0, 40, 40, canvas.height - 80); 
+            ctx.fillRect(canvas.width - 40, 40, 40, canvas.height - 80); 
+
+            // İç kenarlara hafif derinlik veren degrade (Vignette)
+            let gd = ctx.createRadialGradient(
+                canvas.width/2, canvas.height/2, 150,
+                canvas.width/2, canvas.height/2, 450
+            );
+            gd.addColorStop(0, 'rgba(0,0,0,0)');
+            gd.addColorStop(1, 'rgba(0,0,0,0.5)');
+            ctx.fillStyle = gd;
+            ctx.fillRect(40, 40, canvas.width - 80, canvas.height - 80);
+        }
+
+        function drawGooeyFluid() {
+            ctx.save();
+            
+            let isCosmic = (themeColor === 'cosmic');
+            let mainColor = getUIThemeColor();
+
+            if (isCosmic) {
+                let pulse = Math.sin(Date.now() / 300) * 5;
+                ctx.shadowBlur = 15 + pulse;
+                ctx.shadowColor = '#00d4ff'; 
+            } else {
+                ctx.shadowBlur = themeColor === '#44475a' ? 12 : 10;
+                ctx.shadowColor = themeColor === '#44475a' ? '#ffffff' : themeColor;
+            }
+
+            // Core Çizimi
+            ctx.fillStyle = isCosmic ? COSMIC_PALETTE[0] : themeColor;
+            ctx.beginPath();
+            ctx.arc(core.x, core.y, VISUAL_RAD * 2.5, 0, Math.PI * 2); 
+            ctx.fill();
+            
+            // Parçacık Çizimi
+            for(let i=2; i<particles.length; i++) {
+                let p = particles[i];
+                if (isCosmic) {
+                    // Her parçacığa dizinden gelen farklı bir soğuk renk ver
+                    ctx.fillStyle = COSMIC_PALETTE[i % COSMIC_PALETTE.length];
+                } else {
+                    ctx.fillStyle = themeColor;
+                }
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, VISUAL_RAD, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawFaceUI() {
+            uiCtx.clearRect(0,0, uiCanvas.width, uiCanvas.height);
+
+            // 1. DİNAMİK GÖZ DAMLALARI
+            // Diğer sulara çarptıklarında titreşir ve esnerler, ama yay mekaniği sayesinde eski pozisyonlarına fırlamadan gelirler!
+            uiCtx.fillStyle = '#0a0a0c'; 
+            uiCtx.beginPath();
+            uiCtx.arc(particles[0].x, particles[0].y, 7, 0, Math.PI * 2);
+            uiCtx.arc(particles[1].x, particles[1].y, 7, 0, Math.PI * 2);
+            uiCtx.fill();
+
+            // Göz Bebekleri Parlaması
+            uiCtx.fillStyle = '#ffffff';
+            uiCtx.beginPath();
+            uiCtx.arc(particles[0].x - 2, particles[0].y - 2, 2.5, 0, Math.PI*2); 
+            uiCtx.arc(particles[1].x - 2, particles[1].y - 2, 2.5, 0, Math.PI*2); 
+            uiCtx.fill();
+
+            // 2. ÇEKİRDEĞİN ÜZERİNE YÜZ (Ağız ve Allık)
+            uiCtx.strokeStyle = '#0a0a0c'; 
+            uiCtx.lineWidth = 2.5;         
+            uiCtx.lineCap = 'round';       
+            uiCtx.beginPath();
+            uiCtx.arc(core.x, core.y + 4, 7, 0, Math.PI); 
+            uiCtx.stroke();
+            
+            uiCtx.fillStyle = '#ff6699'; // Pembe Yanaklar
+            uiCtx.beginPath();
+            uiCtx.arc(core.x - 9, core.y + 2, 3, 0, Math.PI*2);
+            uiCtx.arc(core.x + 9, core.y + 2, 3, 0, Math.PI*2);
+            uiCtx.fill();
+        }
+
+        function gameLoop() {
+            if (gameStarted) {
+                updateCorePhysics();
+                updateParticles();
+            }
+            
+            drawGooeyEnvironment();
+            drawGooeyFluid();
+
+            drawFaceUI();
+
+            // SLIME GRAPPLE ÇİZİMİ (UI katmanında, filtresiz)
+            if (grapple.active) {
+                let endX = grapple.attached ? grapple.hitX : grapple.bx;
+                let endY = grapple.attached ? grapple.hitY : grapple.by;
+                let uiColor = getUIThemeColor();
+                
+                // Dış glow (Sıvı rengi)
+                uiCtx.shadowColor = uiColor;
+                uiCtx.shadowBlur = 12;
+                // Opacity için hex sonuna alpha ekle (4D = ~0.3 opacity)
+                uiCtx.strokeStyle = uiColor + "4D"; 
+                uiCtx.lineWidth = 7;
+                uiCtx.lineCap = 'round';
+                uiCtx.beginPath();
+                uiCtx.moveTo(core.x, core.y);
+                let midX = (core.x + endX) / 2 + Math.sin(Date.now()/200) * 5;
+                let midY = (core.y + endY) / 2 + Math.cos(Date.now()/250) * 5;
+                uiCtx.quadraticCurveTo(midX, midY, endX, endY);
+                uiCtx.stroke();
+                
+                // İç ip (Sıvı rengiyle aynı)
+                uiCtx.shadowBlur = 0;
+                uiCtx.strokeStyle = uiColor;
+                uiCtx.lineWidth = 2.5;
+                uiCtx.beginPath();
+                uiCtx.moveTo(core.x, core.y);
+                uiCtx.quadraticCurveTo(midX, midY, endX, endY);
+                uiCtx.stroke();
+                
+                if (grapple.attached) {
+                    uiCtx.shadowColor = uiColor;
+                    uiCtx.shadowBlur = 18;
+                    uiCtx.fillStyle = uiColor;
+                    uiCtx.beginPath();
+                    uiCtx.arc(grapple.hitX, grapple.hitY, 6, 0, Math.PI * 2);
+                    uiCtx.fill();
+                    
+                    let pulse = 10 + Math.sin(Date.now()/150) * 4;
+                    uiCtx.fillStyle = uiColor + "33"; // ~0.2 opacity hex
+                    uiCtx.beginPath();
+                    uiCtx.arc(grapple.hitX, grapple.hitY, pulse, 0, Math.PI * 2);
+                    uiCtx.fill();
+                    uiCtx.shadowBlur = 0;
+                } else {
+                    uiCtx.shadowColor = uiColor;
+                    uiCtx.shadowBlur = 10;
+                    uiCtx.fillStyle = uiColor;
+                    uiCtx.beginPath();
+                    uiCtx.arc(grapple.bx, grapple.by, 5, 0, Math.PI * 2);
+                    uiCtx.fill();
+                    uiCtx.shadowBlur = 0;
+                }
+            }
+            
+            // Nişangah (Mouse pozisyonunda minik hedef)
+            let crosshairColor = getUIThemeColor();
+            uiCtx.shadowBlur = 0;
+            uiCtx.strokeStyle = crosshairColor + "80"; // ~0.5 opacity hex
+            uiCtx.lineWidth = 1;
+            uiCtx.beginPath();
+            uiCtx.arc(mouse.x, mouse.y, 8, 0, Math.PI * 2);
+            uiCtx.stroke();
+            uiCtx.beginPath();
+            uiCtx.moveTo(mouse.x - 12, mouse.y);
+            uiCtx.lineTo(mouse.x + 12, mouse.y);
+            uiCtx.moveTo(mouse.x, mouse.y - 12);
+            uiCtx.lineTo(mouse.x, mouse.y + 12);
+            uiCtx.stroke();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- MENU LOGIC ---
+        const colorOpts = document.querySelectorAll('.color-opt');
+        const startBtn = document.getElementById('startBtn');
+        const mainMenu = document.getElementById('mainMenu');
+
+        colorOpts.forEach(opt => {
+            opt.addEventListener('click', () => {
+                colorOpts.forEach(o => o.classList.remove('selected'));
+                opt.classList.add('selected');
+                themeColor = opt.getAttribute('data-color');
+                
+                let previewColor = getUIThemeColor();
+                // Menü görselini güncelle (Title shadow ve buton rengi)
+                document.querySelector('.menu-title').style.textShadow = `0 0 15px ${previewColor}`;
+                startBtn.style.borderColor = previewColor;
+                startBtn.style.boxShadow = `0 0 15px ${previewColor}66`;
+            });
+        });
+
+        startBtn.addEventListener('click', () => {
+            mainMenu.classList.add('hidden');
+            gameStarted = true;
+        });
+
+        window.onload = function() {
+            requestAnimationFrame(gameLoop);
+        };
+
+    </script>
+</body>
+</html>
